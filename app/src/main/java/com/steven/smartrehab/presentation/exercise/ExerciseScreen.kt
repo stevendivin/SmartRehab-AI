@@ -164,7 +164,7 @@ fun ExerciseScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        SideSelector(side = side, onChange = { side = it })
+        SideSelector(side = side, onChange = { side = it; prefs.defaultSide = it })
 
         Spacer(modifier = Modifier.height(16.dp))
 
