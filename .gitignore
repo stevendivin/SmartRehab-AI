@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+backend/.env
+backend/target/
+backend/build/
+backend/.idea/
