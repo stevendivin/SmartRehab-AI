@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public interface TherapistPatientRepository extends JpaRepository<TherapistPatient, TherapistPatientId> {
@@ -18,4 +19,14 @@ public interface TherapistPatientRepository extends JpaRepository<TherapistPatie
     int insertIfAbsent(@Param("therapistId") UUID therapistId,
                        @Param("patientId") UUID patientId,
                        @Param("linkedAt") Instant linkedAt);
+
+    @Query("select new com.steven.smartrehab.smartrehab_api.link.LinkedUser(u.id, u.displayName, tp.linkedAt) "
+            + "from TherapistPatient tp join User u on u.id = tp.therapistId "
+            + "where tp.patientId = :patientId order by tp.linkedAt desc")
+    List<LinkedUser> findTherapistsOf(@Param("patientId") UUID patientId);
+
+    @Query("select new com.steven.smartrehab.smartrehab_api.link.LinkedUser(u.id, u.displayName, tp.linkedAt) "
+            + "from TherapistPatient tp join User u on u.id = tp.patientId "
+            + "where tp.therapistId = :therapistId order by tp.linkedAt desc")
+    List<LinkedUser> findPatientsOf(@Param("therapistId") UUID therapistId);
 }
