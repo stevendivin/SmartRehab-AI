@@ -1,184 +1,210 @@
-# Contrat d'API SmartRehab AI, version 1
+# SmartRehab AI : contrat d'API (V2)
 
-Base : `/api/v1`. Format : JSON, UTF-8. Dates : ISO 8601 en UTC.
-Authentification : en-tête `Authorization: Bearer <accessToken>` sauf pour `/auth/*`.
+Ce document décrit l'API réellement implémentée par le backend (47 tests d'intégration verts).
+Il sert de référence pour l'application Android.
 
-## Rôles et règles d'accès
+## Conventions générales
 
-- `PATIENT` : accède uniquement à ses propres données.
-- `THERAPIST` : accède uniquement aux données des patients liés à lui. Pour un patient non lié, l'API répond 404.
-- Le patient peut rompre un lien à tout moment, ce qui retire immédiatement l'accès du kiné.
+- Base : `/api/v1`. Format : JSON, encodage UTF-8.
+- Dates et heures : ISO 8601 en UTC (`2026-12-01T10:00:00Z`). Les dates seules (progression) sont au format `AAAA-MM-JJ`, en UTC.
+- Identifiants : UUID, sauf les exercices (`knee_flexion`, `arm_raise`, `squat`, `leg_raise`).
+- Authentification : en-tête `Authorization: Bearer <accessToken>` sur toutes les routes sauf celles marquées « publique ».
+- Rôles : `PATIENT` et `THERAPIST`. Les routes `/patient/**` sont réservées aux patients, les routes `/therapist/**` aux kinés. Un mauvais rôle reçoit `403 FORBIDDEN`.
+- Jetons : accessToken valable 15 minutes (JWT). refreshToken valable 30 jours, à usage unique (rotation).
+
+## Format des erreurs
+
+Toutes les erreurs ont la même forme :
+
+```json
+{ "status": 409, "code": "EMAIL_ALREADY_USED", "message": "Cet email est déjà utilisé." }
+```
+
+| Statut | Code | Cas |
+|---|---|---|
+| 400 | VALIDATION_ERROR | Champ manquant ou invalide, période de progression incorrecte, `correctReps + incorrectReps != totalReps` |
+| 400 | UNKNOWN_EXERCISE | `exerciseId` inexistant lors de l'envoi d'une séance |
+| 400 | INVITATION_INVALID | Code d'invitation inconnu, expiré ou déjà utilisé |
+| 401 | INVALID_CREDENTIALS | Email ou mot de passe incorrect (message toujours identique) |
+| 401 | UNAUTHORIZED | Jeton absent, invalide ou expiré ; refreshToken invalide, expiré ou révoqué |
+| 403 | FORBIDDEN | Rôle insuffisant pour cette route |
+| 404 | PATIENT_NOT_FOUND | Patient inexistant ou non lié à ce kiné |
+| 404 | LINK_NOT_FOUND | Lien patient/kiné inexistant |
+| 404 | SESSION_NOT_FOUND | Séance inexistante ou appartenant à un autre patient |
+| 409 | EMAIL_ALREADY_USED | Inscription avec un email existant |
+| 409 | ALREADY_LINKED | Le patient est déjà lié à ce kiné |
+| 409 | SESSION_ID_CONFLICT | L'identifiant de séance appartient à un autre patient |
+| 429 | TOO_MANY_ATTEMPTS | 10 codes d'invitation invalides en 15 minutes |
+
+## Santé
+
+### GET /actuator/health (publique)
+
+Réponse `200` : `{ "status": "UP" }` (aucun détail).
 
 ## Authentification
 
-| Méthode | Chemin | Rôle | Description |
-|---|---|---|---|
-| POST | /auth/register | public | Crée un compte, retourne les jetons |
-| POST | /auth/login | public | Connexion, retourne les jetons |
-| POST | /auth/refresh | public | Échange un refresh token contre de nouveaux jetons (rotation) |
-| POST | /auth/logout | connecté | Révoque le refresh token |
-| GET | /me | connecté | Profil du compte connecté |
-
-Jetons : access token JWT valable 15 minutes, refresh token valable 30 jours, renouvelé à chaque usage et stocké haché côté serveur.
-
-Inscription :
+### POST /auth/register (publique)
 
 ```json
-{ "email": "jean@example.com", "password": "au moins 10 caracteres", "displayName": "Jean", "role": "PATIENT" }
+{ "email": "jean@example.com", "password": "motdepasse123", "displayName": "Jean", "role": "PATIENT" }
 ```
 
-Réponse (inscription et connexion) :
+- Email : 254 caractères maximum, converti en minuscules.
+- Mot de passe : de 10 à 72 caractères (limite de BCrypt).
+- `displayName` : 80 caractères maximum. `role` : `PATIENT` ou `THERAPIST`.
+- Réponse `201` :
 
 ```json
 {
   "user": { "id": "uuid", "email": "jean@example.com", "displayName": "Jean", "role": "PATIENT" },
-  "accessToken": "jwt",
-  "refreshToken": "opaque"
+  "accessToken": "...",
+  "refreshToken": "..."
 }
 ```
 
-Règles : e-mail converti en minuscules, mot de passe de 10 caractères minimum, nom affiché de 1 à 80 caractères.
+- Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`.
+
+### POST /auth/login (publique)
+
+Corps : `{ "email": "...", "password": "..." }`. Réponse `200` : même forme que l'inscription.
+Erreur : `401 INVALID_CREDENTIALS`.
+
+### POST /auth/refresh (publique)
+
+Corps : `{ "refreshToken": "..." }`. Réponse `200` : nouvelle paire de jetons (même forme que le login).
+L'ancien refreshToken est révoqué. Rejouer un refreshToken déjà utilisé renvoie `401 UNAUTHORIZED` et révoque tous les jetons de l'utilisateur : il doit se reconnecter.
+
+### POST /auth/logout (publique)
+
+Corps : `{ "refreshToken": "..." }`. Réponse `204`.
+
+### GET /me
+
+Réponse `200` : l'objet `user` (id, email, displayName, role).
 
 ## Exercices
 
-| Méthode | Chemin | Rôle | Description |
-|---|---|---|---|
-| GET | /exercises | connecté | Liste des exercices disponibles |
-
-La liste est lue dans la table `exercises` (4 exercices au départ). Elle est identique pour tous les comptes.
-
-Réponse :
+### GET /exercises (tout utilisateur connecté)
 
 ```json
 [
-  { "id": "knee_flexion", "name": "Flexion du genou" },
   { "id": "arm_raise", "name": "Élévation du bras" },
-  { "id": "squat", "name": "Squat" },
-  { "id": "leg_raise", "name": "Élévation de jambe" }
+  { "id": "knee_flexion", "name": "Flexion du genou" },
+  { "id": "leg_raise", "name": "Élévation de jambe" },
+  { "id": "squat", "name": "Squat" }
 ]
 ```
 
-Les identifiants (`id`) sont ceux utilisés dans `exerciseId` pour les séances et la progression.
+## Liaison patient et kiné
 
-## Liens patient et kiné
+### POST /therapist/invitations (kiné)
 
-| Méthode | Chemin | Rôle | Description |
-|---|---|---|---|
-| POST | /therapist/invitations | THERAPIST | Génère un code d'invitation à usage unique, valable 48 h |
-| GET | /therapist/patients | THERAPIST | Liste des patients liés, avec un résumé |
-| POST | /patient/links | PATIENT | Saisit un code d'invitation et se lie au kiné |
-| GET | /patient/therapists | PATIENT | Liste des kinés liés |
-| DELETE | /patient/therapists/{therapistId} | PATIENT | Rompt le lien (204) |
+Crée un code d'invitation de 8 caractères (lettres majuscules sans I, O ni 0, 1, plus chiffres 2 à 9), valable 48 heures, à usage unique.
+Réponse `201` : `{ "code": "K7M2QX9P", "expiresAt": "2026-12-02T10:00:00Z" }`.
 
-Invitation : réponse `{ "code": "K7M4XQ2P", "expiresAt": "2026-10-28T14:00:00Z" }`. Code de 8 caractères sans lettres ambiguës (pas de 0, O, 1, I).
+### POST /patient/links (patient)
 
-Liaison : requête `{ "code": "K7M4XQ2P" }`, réponse `{ "therapistId": "uuid", "displayName": "Dr Martin" }`.
+Corps : `{ "code": "k7m2qx9p" }` (insensible à la casse, espaces retirés).
+Réponse `201` : `{ "therapistId": "uuid", "displayName": "Dr Martin" }`.
 
-Élément de `GET /therapist/patients` :
+- `400 INVITATION_INVALID` : code inconnu, expiré ou déjà utilisé.
+- `409 ALREADY_LINKED` : le lien existe déjà (le code n'est pas consommé).
+- `429 TOO_MANY_ATTEMPTS` : après 10 codes invalides en 15 minutes. Le compteur est en mémoire (remis à zéro au redémarrage du serveur) et se réinitialise après un succès.
+
+### GET /patient/therapists (patient)
+
+Réponse `200` : `[ { "therapistId": "uuid", "displayName": "Dr Martin", "linkedAt": "..." } ]`, du plus récent au plus ancien.
+
+### DELETE /patient/therapists/{therapistId} (patient)
+
+Supprime le lien. Réponse `204`. `404 LINK_NOT_FOUND` si le lien n'existe pas. Pour se relier de nouveau, il faut une nouvelle invitation.
+
+### GET /therapist/patients (kiné)
 
 ```json
-{
-  "patientId": "uuid",
-  "displayName": "Jean",
-  "linkedAt": "2026-10-26T13:00:00Z",
-  "sessionCount": 18,
-  "lastSessionAt": "2026-10-26T12:30:00Z",
-  "score": 95
-}
+[
+  {
+    "patientId": "uuid",
+    "displayName": "Jean",
+    "linkedAt": "2026-12-01T09:00:00Z",
+    "sessionCount": 12,
+    "lastSessionAt": "2026-12-03T10:00:00Z",
+    "score": 74
+  }
+]
 ```
 
-`score` : pourcentage de répétitions correctes sur les 10 dernières séances, même définition que l'accueil de l'application. `null` si aucune séance.
+`score` : pourcentage entier de répétitions correctes sur les 10 dernières séances. `lastSessionAt` et `score` valent `null` sans séance.
 
 ## Séances
 
-| Méthode | Chemin | Rôle | Description |
-|---|---|---|---|
-| PUT | /sessions/{id} | PATIENT | Crée une séance avec l'UUID choisi par le téléphone (idempotent) |
-| GET | /sessions | PATIENT | Ses séances |
-| DELETE | /sessions/{id} | PATIENT | Supprime une de ses séances (204) |
-| GET | /therapist/patients/{patientId}/sessions | THERAPIST | Séances d'un patient lié |
+Une séance est immuable : une fois enregistrée, elle n'est ni modifiée ni remplacée.
 
-Filtres de lecture : `exerciseId`, `from`, `to` (dates ISO), `limit` (200 par défaut, 500 maximum). Tri : `startedAt` décroissant.
+### PUT /patient/sessions/{id} (patient)
 
-Corps de `PUT /sessions/{id}` :
+L'identifiant `id` est un UUID généré par l'application. La requête est idempotente.
 
 ```json
 {
   "exerciseId": "knee_flexion",
   "side": "left",
-  "startedAt": "2026-10-26T13:05:12Z",
-  "durationSeconds": 184,
-  "totalReps": 15,
-  "correctReps": 13,
+  "startedAt": "2026-12-01T10:00:00Z",
+  "durationSeconds": 60,
+  "totalReps": 10,
+  "correctReps": 8,
   "incorrectReps": 2,
-  "averageAngle": 96.4
+  "averageAngle": 92.5
 }
 ```
 
-- Création : 201. Même identifiant déjà enregistré pour le même patient : 200 sans modification (une séance est immuable). Identifiant appartenant à un autre compte : 409.
-- Validations : `exerciseId` connu, `side` égal à `left` ou `right`, `correctReps + incorrectReps = totalReps`, `averageAngle` entre 0 et 180 ou `null`.
-- Lecture : la réponse reprend ces champs, plus `id` et `patientId`.
+- `side` : `left` ou `right`. `durationSeconds` de 0 à 86400. Compteurs de 0 à 10000. `averageAngle` : de 0 à 180, optionnel.
+- `correctReps + incorrectReps` doit être égal à `totalReps`.
+- Réponse `201` à la première réception, `200` si la même séance est renvoyée (la séance déjà enregistrée est retournée, sans doublon). Corps : la séance avec son `id`.
+- Erreurs : `400 VALIDATION_ERROR`, `400 UNKNOWN_EXERCISE`, `409 SESSION_ID_CONFLICT`.
+
+### GET /patient/sessions?exerciseId=&limit= (patient)
+
+Mes séances, de la plus récente à la plus ancienne. `limit` : 50 par défaut, 200 maximum. `exerciseId` est optionnel.
+
+### DELETE /patient/sessions/{id} (patient)
+
+Réponse `204`. `404 SESSION_NOT_FOUND` si la séance n'existe pas ou n'appartient pas au patient.
+
+### GET /therapist/patients/{patientId}/sessions?exerciseId=&limit= (kiné)
+
+Mêmes paramètres et même format que côté patient. `404 PATIENT_NOT_FOUND` si le patient n'est pas lié à ce kiné.
 
 ## Progression
 
-| Méthode | Chemin | Rôle | Description |
-|---|---|---|---|
-| GET | /progress | PATIENT | Évolution de ses séances, un point par jour |
-| GET | /therapist/patients/{patientId}/progress | THERAPIST | Même évolution pour un patient lié |
+### GET /patient/progress?exerciseId=&side=&from=&to= (patient)
+### GET /therapist/patients/{patientId}/progress?exerciseId=&side=&from=&to= (kiné)
 
-Paramètres (tous facultatifs) :
+- `from` et `to` : dates `AAAA-MM-JJ` (UTC), `to` inclus. Par défaut : les 30 derniers jours jusqu'à aujourd'hui. Maximum 366 jours.
+- `exerciseId` et `side` sont des filtres optionnels.
+- Erreurs : `400 VALIDATION_ERROR` (période incorrecte, plus de 366 jours, `side` invalide), `404 PATIENT_NOT_FOUND` (côté kiné).
 
-- `exerciseId` : un seul exercice. Sans ce paramètre, tous les exercices sont regroupés.
-- `side` : `left` ou `right`. Sans ce paramètre, les deux côtés sont regroupés.
-- `from`, `to` : dates `AAAA-MM-JJ`, bornes incluses. Par défaut : les 30 derniers jours. Intervalle maximum : 366 jours.
-
-Les jours sont découpés en UTC. Les jours sans séance n'apparaissent pas. Les points sont triés par date croissante, pour alimenter directement un graphique.
-
-Réponse :
+Réponse `200` :
 
 ```json
 {
   "from": "2026-12-01",
-  "to": "2026-12-30",
+  "to": "2026-12-03",
   "summary": {
-    "sessionCount": 12,
-    "totalReps": 168,
-    "correctReps": 141,
-    "correctRate": 83.9,
-    "averageAngle": 98.2
+    "sessionCount": 3, "totalReps": 30, "correctReps": 24,
+    "correctRate": 80.0, "averageAngle": 90.0
   },
   "points": [
-    {
-      "date": "2026-12-28",
-      "sessionCount": 2,
-      "totalReps": 30,
-      "correctReps": 26,
-      "correctRate": 86.7,
-      "averageAngle": 97.1
-    }
+    { "date": "2026-12-01", "sessionCount": 2, "totalReps": 20, "correctReps": 14,
+      "correctRate": 70.0, "averageAngle": 85.0 },
+    { "date": "2026-12-02", "sessionCount": 0, "totalReps": 0, "correctReps": 0,
+      "correctRate": null, "averageAngle": null },
+    { "date": "2026-12-03", "sessionCount": 1, "totalReps": 10, "correctReps": 10,
+      "correctRate": 100.0, "averageAngle": 100.0 }
   ]
 }
 ```
 
-- `correctRate` : `correctReps / totalReps` en pourcentage, arrondi à une décimale. `null` si `totalReps` vaut 0.
-- `averageAngle` : moyenne des angles moyens des séances, pondérée par `totalReps`. `null` si aucune séance du jour n'a d'angle.
-- Sans séance sur la période : `summary` avec des compteurs à 0, des taux à `null`, et `points` vide.
-- Erreurs : 400 `VALIDATION_ERROR` si `from` est après `to`, si l'intervalle dépasse 366 jours, si `exerciseId` est inconnu ou si `side` est invalide.
-
-## Erreurs
-
-Format unique :
-
-```json
-{ "status": 409, "code": "EMAIL_ALREADY_USED", "message": "Cette adresse e-mail est déjà utilisée." }
-```
-
-| HTTP | code |
-|---|---|
-| 400 | VALIDATION_ERROR, INVITATION_INVALID (inconnu, expiré ou déjà utilisé) |
-| 401 | UNAUTHORIZED, INVALID_CREDENTIALS |
-| 403 | FORBIDDEN (mauvais rôle) |
-| 404 | NOT_FOUND (inclut un patient non lié) |
-| 409 | EMAIL_ALREADY_USED, ALREADY_LINKED, SESSION_ID_CONFLICT |
-
-Un message d'erreur de connexion ne dit jamais si c'est l'e-mail ou le mot de passe qui est faux.
+- Un point par jour UTC de la période, y compris les jours sans séance.
+- `correctRate` : pourcentage de répétitions correctes, arrondi à une décimale, `null` sans répétition.
+- `averageAngle` : moyenne des angles moyens des séances, arrondie à une décimale, `null` si aucun angle.
