@@ -1,7 +1,5 @@
 package com.steven.smartrehab.smartrehab_api.auth;
 
-import com.steven.smartrehab.smartrehab_api.user.User;
-import com.steven.smartrehab.smartrehab_api.user.UserResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,8 +20,11 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        User user = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new AuthResponse(UserResponse.from(user)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }
