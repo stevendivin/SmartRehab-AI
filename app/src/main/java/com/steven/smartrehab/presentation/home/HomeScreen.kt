@@ -19,16 +19,21 @@ import com.steven.smartrehab.data.local.AppDatabase
 import com.steven.smartrehab.data.local.UserPreferences
 import com.steven.smartrehab.ui.theme.SmartRehabAITheme
 
+// accountName : nom du compte connecte (prioritaire sur le nom du profil local, utilise sans compte)
 @Composable
 fun HomeScreen(
     onStartSession: () -> Unit = {},
     onExercisesClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {}
+    onProfileClick: () -> Unit = {},
+    accountName: String? = null,
+    accountLabel: String = "Se connecter",
+    onAccountClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val database = remember { AppDatabase.getDatabase(context) }
-    val userName = remember { UserPreferences(context).userName }
+    val localName = remember { UserPreferences(context).userName }
+    val userName = accountName?.takeIf { it.isNotBlank() } ?: localName
     val sessions by database.sessionDao().getAllSessions().collectAsState(initial = emptyList())
 
     // Taux de répétitions correctes sur les 10 dernières séances (null si aucune donnée)
@@ -42,10 +47,12 @@ fun HomeScreen(
         userName = userName,
         progress = progress,
         sessionCount = sessions.size,
+        accountLabel = accountLabel,
         onStartSession = onStartSession,
         onExercisesClick = onExercisesClick,
         onHistoryClick = onHistoryClick,
-        onProfileClick = onProfileClick
+        onProfileClick = onProfileClick,
+        onAccountClick = onAccountClick
     )
 }
 
@@ -54,60 +61,75 @@ fun HomeContent(
     userName: String,
     progress: Int?,
     sessionCount: Int,
+    accountLabel: String,
     onStartSession: () -> Unit,
     onExercisesClick: () -> Unit,
     onHistoryClick: () -> Unit,
-    onProfileClick: () -> Unit
+    onProfileClick: () -> Unit,
+    onAccountClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(32.dp))
-        Text(text = "SmartRehab AI", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = if (userName.isBlank()) "Bonjour" else "Bonjour $userName",
-            fontSize = 18.sp
-        )
-        if (userName.isBlank()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Barre du haut : acces au compte
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onAccountClick) {
+                Text(accountLabel)
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(text = "SmartRehab AI", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Renseignez votre nom dans Mon profil",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = if (userName.isBlank()) "Bonjour" else "Bonjour $userName",
+                fontSize = 18.sp
             )
-        }
-        Spacer(modifier = Modifier.height(32.dp))
-        Text(text = "Votre progression", fontSize = 16.sp)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = if (progress != null) "$progress %" else "--",
-            fontSize = 40.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = if (sessionCount == 0) "Faites votre première séance"
-            else "$sessionCount séance(s) enregistrée(s)",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Spacer(modifier = Modifier.height(40.dp))
-        Button(onClick = onStartSession, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-            Text("Commencer une séance")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = onExercisesClick, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-            Text("Mes exercices")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = onHistoryClick, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-            Text("Historique")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(onClick = onProfileClick, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-            Text("Mon profil")
+            if (userName.isBlank()) {
+                Text(
+                    text = "Renseignez votre nom dans Mon profil",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(32.dp))
+            Text(text = "Votre progression", fontSize = 16.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (progress != null) "$progress %" else "--",
+                fontSize = 40.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = if (sessionCount == 0) "Faites votre première séance"
+                else "$sessionCount séance(s) enregistrée(s)",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(modifier = Modifier.height(40.dp))
+            Button(onClick = onStartSession, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text("Commencer une séance")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(onClick = onExercisesClick, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text("Mes exercices")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(onClick = onHistoryClick, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text("Historique")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(onClick = onProfileClick, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text("Mon profil")
+            }
         }
     }
 }
@@ -120,10 +142,12 @@ fun HomeScreenPreview() {
             userName = "Steven",
             progress = 85,
             sessionCount = 3,
+            accountLabel = "Jean",
             onStartSession = {},
             onExercisesClick = {},
             onHistoryClick = {},
-            onProfileClick = {}
+            onProfileClick = {},
+            onAccountClick = {}
         )
     }
 }

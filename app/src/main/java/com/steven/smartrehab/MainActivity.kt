@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.steven.smartrehab.camera.CameraScreen
 import com.steven.smartrehab.presentation.auth.AccountScreen
@@ -29,6 +26,7 @@ import com.steven.smartrehab.presentation.history.HistoryScreen
 import com.steven.smartrehab.presentation.home.HomeScreen
 import com.steven.smartrehab.presentation.profile.ProfileScreen
 import com.steven.smartrehab.presentation.session.SessionSummaryScreen
+import com.steven.smartrehab.presentation.therapist.TherapistHomeScreen
 import com.steven.smartrehab.remote.AuthRepository
 import com.steven.smartrehab.remote.Services
 import com.steven.smartrehab.ui.theme.SmartRehabAITheme
@@ -110,12 +108,26 @@ class MainActivity : ComponentActivity() {
                                 onLoginClick = { currentScreen = AppScreen.LOGIN },
                                 onBack = { currentScreen = AppScreen.HOME }
                             )
-                            AppScreen.HOME -> HomeScreen(
-                                onStartSession = { currentScreen = AppScreen.EXERCISES },
-                                onExercisesClick = { currentScreen = AppScreen.EXERCISES },
-                                onHistoryClick = { currentScreen = AppScreen.HISTORY },
-                                onProfileClick = { currentScreen = AppScreen.PROFILE }
-                            )
+                            AppScreen.HOME -> {
+                                val accountLabel = user?.displayName ?: "Se connecter"
+                                if (user?.role == "THERAPIST") {
+                                    // Un compte kine voit ses patients, pas l'accueil de rééducation
+                                    TherapistHomeScreen(
+                                        accountLabel = accountLabel,
+                                        onAccountClick = { currentScreen = AppScreen.ACCOUNT }
+                                    )
+                                } else {
+                                    HomeScreen(
+                                        onStartSession = { currentScreen = AppScreen.EXERCISES },
+                                        onExercisesClick = { currentScreen = AppScreen.EXERCISES },
+                                        onHistoryClick = { currentScreen = AppScreen.HISTORY },
+                                        onProfileClick = { currentScreen = AppScreen.PROFILE },
+                                        accountName = user?.displayName,
+                                        accountLabel = accountLabel,
+                                        onAccountClick = { currentScreen = AppScreen.ACCOUNT }
+                                    )
+                                }
+                            }
                             AppScreen.EXERCISES -> ExerciseScreen(
                                 onExerciseSelected = { id, side ->
                                     selectedExerciseId = id
@@ -157,16 +169,6 @@ class MainActivity : ComponentActivity() {
                             AppScreen.PROFILE -> ProfileScreen(
                                 onBack = { currentScreen = AppScreen.HOME }
                             )
-                        }
-
-                        // Acces au compte depuis l'accueil
-                        if (currentScreen == AppScreen.HOME) {
-                            TextButton(
-                                onClick = { currentScreen = AppScreen.ACCOUNT },
-                                modifier = Modifier.align(Alignment.TopEnd)
-                            ) {
-                                Text(user?.displayName ?: "Se connecter")
-                            }
                         }
                     }
                 }
