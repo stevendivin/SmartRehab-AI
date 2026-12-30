@@ -9,12 +9,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.steven.smartrehab.camera.CameraScreen
+import com.steven.smartrehab.presentation.auth.AccountScreen
+import com.steven.smartrehab.presentation.auth.LoginScreen
+import com.steven.smartrehab.presentation.auth.RegisterScreen
 import com.steven.smartrehab.presentation.exercise.ExerciseScreen
 import com.steven.smartrehab.presentation.exercise.GuideScreen
 import com.steven.smartrehab.presentation.exercise.exerciseFullName
@@ -22,9 +28,12 @@ import com.steven.smartrehab.presentation.history.HistoryScreen
 import com.steven.smartrehab.presentation.home.HomeScreen
 import com.steven.smartrehab.presentation.profile.ProfileScreen
 import com.steven.smartrehab.presentation.session.SessionSummaryScreen
+import com.steven.smartrehab.remote.AuthRepository
+import com.steven.smartrehab.remote.Services
 import com.steven.smartrehab.ui.theme.SmartRehabAITheme
 
 enum class AppScreen {
+    LOGIN, REGISTER, ACCOUNT,
     HOME, EXERCISES, GUIDE, CAMERA, SESSION_SUMMARY, HISTORY, PROFILE
 }
 
@@ -34,9 +43,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SmartRehabAITheme {
+                val auth = remember {
+                    AuthRepository(applicationContext, Services.apiClient(applicationContext))
+                }
+                var user by remember { mutableStateOf(auth.currentUser()) }
+                var currentScreen by remember {
+                    mutableStateOf(
+                        if (user != null || auth.isGuest()) AppScreen.HOME else AppScreen.LOGIN
+                    )
+                }
+
                 var selectedExerciseId by remember { mutableStateOf("knee_flexion") }
                 var selectedSide by remember { mutableStateOf("left") }
-                var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
                 var lastDuration by remember { mutableStateOf(0) }
                 var lastTotalReps by remember { mutableStateOf(0) }
                 var lastCorrectReps by remember { mutableStateOf(0) }
@@ -56,6 +74,36 @@ class MainActivity : ComponentActivity() {
                         }
                     ) {
                         when (currentScreen) {
+                            AppScreen.LOGIN -> LoginScreen(
+                                auth = auth,
+                                onLoggedIn = {
+                                    user = it
+                                    currentScreen = AppScreen.HOME
+                                },
+                                onRegisterClick = { currentScreen = AppScreen.REGISTER },
+                                onGuestClick = {
+                                    auth.continueAsGuest()
+                                    currentScreen = AppScreen.HOME
+                                }
+                            )
+                            AppScreen.REGISTER -> RegisterScreen(
+                                auth = auth,
+                                onRegistered = {
+                                    user = it
+                                    currentScreen = AppScreen.HOME
+                                },
+                                onBack = { currentScreen = AppScreen.LOGIN }
+                            )
+                            AppScreen.ACCOUNT -> AccountScreen(
+                                auth = auth,
+                                user = user,
+                                onLoggedOut = {
+                                    user = null
+                                    currentScreen = AppScreen.LOGIN
+                                },
+                                onLoginClick = { currentScreen = AppScreen.LOGIN },
+                                onBack = { currentScreen = AppScreen.HOME }
+                            )
                             AppScreen.HOME -> HomeScreen(
                                 onStartSession = { currentScreen = AppScreen.EXERCISES },
                                 onExercisesClick = { currentScreen = AppScreen.EXERCISES },
@@ -103,6 +151,16 @@ class MainActivity : ComponentActivity() {
                             AppScreen.PROFILE -> ProfileScreen(
                                 onBack = { currentScreen = AppScreen.HOME }
                             )
+                        }
+
+                        // Acces au compte depuis l'accueil
+                        if (currentScreen == AppScreen.HOME) {
+                            TextButton(
+                                onClick = { currentScreen = AppScreen.ACCOUNT },
+                                modifier = Modifier.align(Alignment.TopEnd)
+                            ) {
+                                Text(user?.displayName ?: "Se connecter")
+                            }
                         }
                     }
                 }

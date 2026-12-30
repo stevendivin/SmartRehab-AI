@@ -21,8 +21,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
+        debug {
+            // Backend sur le PC, en Wi-Fi local. Si l'IP du PC change, modifier ici
+            // ET dans res/xml/network_security_config.xml.
+            buildConfigField("String", "API_BASE_URL", "\"http://192.168.1.132:8080/api/v1/\"")
+        }
         release {
             isMinifyEnabled = false
+            // A remplacer par l'adresse HTTPS du serveur de production.
+            buildConfigField("String", "API_BASE_URL", "\"https://api.example.invalid/api/v1/\"")
         }
     }
     compileOptions {
@@ -35,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -47,6 +55,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging.interceptor)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
