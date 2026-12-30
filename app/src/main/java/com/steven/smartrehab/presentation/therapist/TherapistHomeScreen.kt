@@ -73,7 +73,8 @@ private fun formatExpiry(iso: String): String = try {
 @Composable
 fun TherapistHomeScreen(
     accountLabel: String,
-    onAccountClick: () -> Unit
+    onAccountClick: () -> Unit,
+    onPatientClick: (PatientSummaryDto) -> Unit = {}
 ) {
     val context = LocalContext.current
     val api = remember { Services.apiClient(context).api }
@@ -202,7 +203,7 @@ fun TherapistHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(list, key = { it.patientId }) { patient ->
-                        PatientCard(patient)
+                        PatientCard(patient, onClick = { onPatientClick(patient) })
                     }
                 }
             }
@@ -263,8 +264,8 @@ fun TherapistHomeScreen(
 }
 
 @Composable
-private fun PatientCard(patient: PatientSummaryDto) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun PatientCard(patient: PatientSummaryDto, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically

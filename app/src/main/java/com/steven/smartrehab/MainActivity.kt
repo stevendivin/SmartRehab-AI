@@ -26,6 +26,7 @@ import com.steven.smartrehab.presentation.history.HistoryScreen
 import com.steven.smartrehab.presentation.home.HomeScreen
 import com.steven.smartrehab.presentation.profile.ProfileScreen
 import com.steven.smartrehab.presentation.session.SessionSummaryScreen
+import com.steven.smartrehab.presentation.therapist.PatientDetailScreen
 import com.steven.smartrehab.presentation.therapist.TherapistHomeScreen
 import com.steven.smartrehab.remote.AuthRepository
 import com.steven.smartrehab.remote.Services
@@ -33,7 +34,8 @@ import com.steven.smartrehab.ui.theme.SmartRehabAITheme
 
 enum class AppScreen {
     LOGIN, REGISTER, ACCOUNT,
-    HOME, EXERCISES, GUIDE, CAMERA, SESSION_SUMMARY, HISTORY, PROFILE
+    HOME, EXERCISES, GUIDE, CAMERA, SESSION_SUMMARY, HISTORY, PROFILE,
+    PATIENT_DETAIL
 }
 
 class MainActivity : ComponentActivity() {
@@ -64,6 +66,10 @@ class MainActivity : ComponentActivity() {
                 var lastCorrectReps by remember { mutableStateOf(0) }
                 var lastIncorrectReps by remember { mutableStateOf(0) }
                 var lastAverageAngle by remember { mutableStateOf(0.0) }
+
+                // Patient ouvert depuis l'accueil kine
+                var selectedPatientId by remember { mutableStateOf("") }
+                var selectedPatientName by remember { mutableStateOf("") }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -114,7 +120,12 @@ class MainActivity : ComponentActivity() {
                                     // Un compte kine voit ses patients, pas l'accueil de rééducation
                                     TherapistHomeScreen(
                                         accountLabel = accountLabel,
-                                        onAccountClick = { currentScreen = AppScreen.ACCOUNT }
+                                        onAccountClick = { currentScreen = AppScreen.ACCOUNT },
+                                        onPatientClick = {
+                                            selectedPatientId = it.patientId
+                                            selectedPatientName = it.displayName
+                                            currentScreen = AppScreen.PATIENT_DETAIL
+                                        }
                                     )
                                 } else {
                                     HomeScreen(
@@ -167,6 +178,11 @@ class MainActivity : ComponentActivity() {
                                 onBack = { currentScreen = AppScreen.HOME }
                             )
                             AppScreen.PROFILE -> ProfileScreen(
+                                onBack = { currentScreen = AppScreen.HOME }
+                            )
+                            AppScreen.PATIENT_DETAIL -> PatientDetailScreen(
+                                patientId = selectedPatientId,
+                                patientName = selectedPatientName,
                                 onBack = { currentScreen = AppScreen.HOME }
                             )
                         }
