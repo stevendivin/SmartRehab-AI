@@ -2,6 +2,7 @@ package com.steven.smartrehab
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,19 @@ class MainActivity : ComponentActivity() {
                 var lastCorrectReps by remember { mutableStateOf(0) }
                 var lastIncorrectReps by remember { mutableStateOf(0) }
                 var lastAverageAngle by remember { mutableStateOf(0.0) }
+
+                // Bouton retour du telephone : revient a l'ecran precedent au lieu de quitter l'application.
+                // Pendant une seance (camera) il est ignore : seul STOP enregistre la seance.
+                BackHandler(
+                    enabled = currentScreen != AppScreen.HOME && currentScreen != AppScreen.LOGIN
+                ) {
+                    when (currentScreen) {
+                        AppScreen.REGISTER -> currentScreen = AppScreen.LOGIN
+                        AppScreen.GUIDE -> currentScreen = AppScreen.EXERCISES
+                        AppScreen.CAMERA -> Unit
+                        else -> currentScreen = AppScreen.HOME
+                    }
+                }
 
                 // Patient ouvert depuis l'accueil kine
                 var selectedPatientId by remember { mutableStateOf("") }
