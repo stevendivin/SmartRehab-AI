@@ -64,4 +64,11 @@ public class SessionService {
                 : sessions.findByPatientIdAndExerciseIdOrderByStartedAtDesc(patientId, exerciseId, page);
         return found.stream().map(SessionResponse::from).toList();
     }
+
+    @Transactional
+    public void delete(UUID patientId, UUID id) {
+        if (sessions.deleteOwned(id, patientId) == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Séance introuvable.");
+        }
+    }
 }

@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,5 +41,11 @@ public class PatientSessionController {
                                       @RequestParam(required = false) String exerciseId,
                                       @RequestParam(required = false) Integer limit) {
         return service.list(UUID.fromString(jwt.getSubject()), exerciseId, limit);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        service.delete(UUID.fromString(jwt.getSubject()), id);
+        return ResponseEntity.noContent().build();
     }
 }
