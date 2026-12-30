@@ -39,6 +39,27 @@ Réponse (inscription et connexion) :
 
 Règles : e-mail converti en minuscules, mot de passe de 10 caractères minimum, nom affiché de 1 à 80 caractères.
 
+## Exercices
+
+| Méthode | Chemin | Rôle | Description |
+|---|---|---|---|
+| GET | /exercises | connecté | Liste des exercices disponibles |
+
+La liste est lue dans la table `exercises` (4 exercices au départ). Elle est identique pour tous les comptes.
+
+Réponse :
+
+```json
+[
+  { "id": "knee_flexion", "name": "Flexion du genou" },
+  { "id": "arm_raise", "name": "Élévation du bras" },
+  { "id": "squat", "name": "Squat" },
+  { "id": "leg_raise", "name": "Élévation de jambe" }
+]
+```
+
+Les identifiants (`id`) sont ceux utilisés dans `exerciseId` pour les séances et la progression.
+
 ## Liens patient et kiné
 
 | Méthode | Chemin | Rôle | Description |
@@ -97,6 +118,52 @@ Corps de `PUT /sessions/{id}` :
 - Création : 201. Même identifiant déjà enregistré pour le même patient : 200 sans modification (une séance est immuable). Identifiant appartenant à un autre compte : 409.
 - Validations : `exerciseId` connu, `side` égal à `left` ou `right`, `correctReps + incorrectReps = totalReps`, `averageAngle` entre 0 et 180 ou `null`.
 - Lecture : la réponse reprend ces champs, plus `id` et `patientId`.
+
+## Progression
+
+| Méthode | Chemin | Rôle | Description |
+|---|---|---|---|
+| GET | /progress | PATIENT | Évolution de ses séances, un point par jour |
+| GET | /therapist/patients/{patientId}/progress | THERAPIST | Même évolution pour un patient lié |
+
+Paramètres (tous facultatifs) :
+
+- `exerciseId` : un seul exercice. Sans ce paramètre, tous les exercices sont regroupés.
+- `side` : `left` ou `right`. Sans ce paramètre, les deux côtés sont regroupés.
+- `from`, `to` : dates `AAAA-MM-JJ`, bornes incluses. Par défaut : les 30 derniers jours. Intervalle maximum : 366 jours.
+
+Les jours sont découpés en UTC. Les jours sans séance n'apparaissent pas. Les points sont triés par date croissante, pour alimenter directement un graphique.
+
+Réponse :
+
+```json
+{
+  "from": "2026-12-01",
+  "to": "2026-12-30",
+  "summary": {
+    "sessionCount": 12,
+    "totalReps": 168,
+    "correctReps": 141,
+    "correctRate": 83.9,
+    "averageAngle": 98.2
+  },
+  "points": [
+    {
+      "date": "2026-12-28",
+      "sessionCount": 2,
+      "totalReps": 30,
+      "correctReps": 26,
+      "correctRate": 86.7,
+      "averageAngle": 97.1
+    }
+  ]
+}
+```
+
+- `correctRate` : `correctReps / totalReps` en pourcentage, arrondi à une décimale. `null` si `totalReps` vaut 0.
+- `averageAngle` : moyenne des angles moyens des séances, pondérée par `totalReps`. `null` si aucune séance du jour n'a d'angle.
+- Sans séance sur la période : `summary` avec des compteurs à 0, des taux à `null`, et `points` vide.
+- Erreurs : 400 `VALIDATION_ERROR` si `from` est après `to`, si l'intervalle dépasse 366 jours, si `exerciseId` est inconnu ou si `side` est invalide.
 
 ## Erreurs
 
