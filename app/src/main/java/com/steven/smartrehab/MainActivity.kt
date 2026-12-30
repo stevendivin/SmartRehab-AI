@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,11 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(
                         if (user != null || auth.isGuest()) AppScreen.HOME else AppScreen.LOGIN
                     )
+                }
+
+                // Envoie les seances en attente au lancement et a chaque connexion
+                LaunchedEffect(user?.id) {
+                    if (user != null) Services.syncManager(applicationContext).syncSoon()
                 }
 
                 var selectedExerciseId by remember { mutableStateOf("knee_flexion") }

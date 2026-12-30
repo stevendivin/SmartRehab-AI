@@ -25,11 +25,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.steven.smartrehab.analysis.AngleCalculator
 import com.steven.smartrehab.analysis.RepCounter
-import com.steven.smartrehab.data.local.AppDatabase
-import com.steven.smartrehab.data.local.SessionEntity
 import com.steven.smartrehab.pose.PoseDetectorHelper
 import com.steven.smartrehab.pose.PoseOverlay
 import com.steven.smartrehab.presentation.exercise.exerciseFullName
+import com.steven.smartrehab.remote.Services
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,7 +92,6 @@ fun CameraScreen(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val database = remember { AppDatabase.getDatabase(context) }
     val sessionStartTime = remember { System.currentTimeMillis() }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -292,16 +290,17 @@ fun CameraScreen(
                     if (total > 0) {
                         coroutineScope.launch {
                             withContext(NonCancellable) {
-                                database.sessionDao().insertSession(
-                                    SessionEntity(
-                                        exerciseName = exerciseName,
-                                        date = sessionStartTime,
-                                        durationSeconds = durationSeconds,
-                                        totalReps = total,
-                                        correctReps = correct,
-                                        incorrectReps = incorrect,
-                                        averageAmplitude = averageAngle
-                                    )
+                                // Enregistre en local, puis l'envoie au serveur si un compte patient est connecte
+                                Services.syncManager(context).saveSession(
+                                    exerciseId = exerciseId,
+                                    side = side,
+                                    exerciseName = exerciseName,
+                                    startedAtMillis = sessionStartTime,
+                                    durationSeconds = durationSeconds,
+                                    totalReps = total,
+                                    correctReps = correct,
+                                    incorrectReps = incorrect,
+                                    averageAngle = averageAngle
                                 )
                             }
                         }

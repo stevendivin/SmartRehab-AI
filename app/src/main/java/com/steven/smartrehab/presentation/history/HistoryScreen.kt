@@ -18,6 +18,7 @@ import com.steven.smartrehab.data.local.AppDatabase
 import com.steven.smartrehab.data.local.SessionEntity
 import com.steven.smartrehab.data.local.UserPreferences
 import com.steven.smartrehab.presentation.exercise.exerciseDisplayName
+import com.steven.smartrehab.remote.Services
 import com.steven.smartrehab.utils.ReportGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -148,7 +149,8 @@ fun HistoryScreen(onBack: () -> Unit = {}) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch { database.sessionDao().deleteSessionById(session.id) }
+                        // Supprime du telephone et, si la seance avait ete envoyee, du serveur
+                        scope.launch { Services.syncManager(context).deleteSession(session) }
                         sessionToDelete = null
                     }
                 ) {
