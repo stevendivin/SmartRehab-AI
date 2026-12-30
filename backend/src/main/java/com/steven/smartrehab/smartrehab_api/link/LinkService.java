@@ -53,4 +53,11 @@ public class LinkService {
         limiter.reset(patientId);
         return new LinkResponse(therapist.getId(), therapist.getDisplayName());
     }
+
+    @Transactional
+    public void unlink(UUID patientId, UUID therapistId) {
+        if (links.unlink(therapistId, patientId) == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "LINK_NOT_FOUND", "Lien introuvable.");
+        }
+    }
 }

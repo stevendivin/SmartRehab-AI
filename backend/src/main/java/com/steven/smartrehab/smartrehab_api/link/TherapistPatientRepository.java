@@ -20,6 +20,12 @@ public interface TherapistPatientRepository extends JpaRepository<TherapistPatie
                        @Param("patientId") UUID patientId,
                        @Param("linkedAt") Instant linkedAt);
 
+    // Retourne 1 si le lien a ete supprime, 0 s'il n'existait pas.
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from TherapistPatient tp "
+            + "where tp.therapistId = :therapistId and tp.patientId = :patientId")
+    int unlink(@Param("therapistId") UUID therapistId, @Param("patientId") UUID patientId);
+
     @Query("select new com.steven.smartrehab.smartrehab_api.link.LinkedUser(u.id, u.displayName, tp.linkedAt) "
             + "from TherapistPatient tp join User u on u.id = tp.therapistId "
             + "where tp.patientId = :patientId order by tp.linkedAt desc")
