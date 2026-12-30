@@ -2,6 +2,8 @@ package com.steven.smartrehab.smartrehab_api.session;
 
 import com.steven.smartrehab.smartrehab_api.error.ApiException;
 import com.steven.smartrehab.smartrehab_api.exercise.ExerciseRepository;
+import com.steven.smartrehab.smartrehab_api.link.TherapistPatientId;
+import com.steven.smartrehab.smartrehab_api.link.TherapistPatientRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,10 +23,13 @@ public class SessionService {
 
     private final SessionRepository sessions;
     private final ExerciseRepository exercises;
+    private final TherapistPatientRepository links;
 
-    public SessionService(SessionRepository sessions, ExerciseRepository exercises) {
+    public SessionService(SessionRepository sessions, ExerciseRepository exercises,
+                          TherapistPatientRepository links) {
         this.sessions = sessions;
         this.exercises = exercises;
+        this.links = links;
     }
 
     // Idempotent : rejouer le meme id ne cree pas de doublon et ne modifie rien.
@@ -63,6 +68,16 @@ public class SessionService {
                 ? sessions.findByPatientIdOrderByStartedAtDesc(patientId, page)
                 : sessions.findByPatientIdAndExerciseIdOrderByStartedAtDesc(patientId, exerciseId, page);
         return found.stream().map(SessionResponse::from).toList();
+    }
+
+    // Le kine ne voit que les seances des patients qui lui sont lies.
+    @Transactional(readOnly = true)
+    public List<SessionResponse> listForTherapist(UUID therapistId, UUID patientId,
+                                                  String exerciseId, Integer limit) {
+        if (!links.existsById(new TherapistPatientId(therapistId, patientId))) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "PATIENT_NOT_FOUND", "Patient introuvable.");
+        }
+        return list(patientId, exerciseId, limit);
     }
 
     @Transactional

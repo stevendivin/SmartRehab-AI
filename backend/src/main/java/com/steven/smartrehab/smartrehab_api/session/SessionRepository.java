@@ -16,6 +16,8 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     List<Session> findByPatientIdAndExerciseIdOrderByStartedAtDesc(UUID patientId, String exerciseId,
                                                                    Pageable pageable);
 
+    long countByPatientId(UUID patientId);
+
     // Retourne 1 si la seance du patient a ete supprimee, 0 sinon.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from Session s where s.id = :id and s.patientId = :patientId")
