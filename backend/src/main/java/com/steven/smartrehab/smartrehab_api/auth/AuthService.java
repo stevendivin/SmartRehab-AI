@@ -10,18 +10,25 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 @Service
 public class AuthService {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RefreshTokenService refreshTokens;
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokenService) {
+    public AuthService(UserRepository users,
+                       PasswordEncoder passwordEncoder,
+                       TokenService tokenService,
+                       RefreshTokenService refreshTokens) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.refreshTokens = refreshTokens;
         // sert a garder le meme temps de reponse quand l'e-mail n'existe pas
         this.dummyHash = passwordEncoder.encode("mot-de-passe-factice");
     }
@@ -45,7 +52,7 @@ public class AuthService {
         return toResponse(user);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         String email = User.normalizeEmail(request.email());
         User user = users.findByEmail(email).orElse(null);
@@ -58,8 +65,26 @@ public class AuthService {
         return toResponse(user);
     }
 
+    // noRollbackFor : la revocation de toutes les sessions en cas de reutilisation doit rester en base
+    @Transactional(noRollbackFor = ApiException.class)
+    public AuthResponse refresh(RefreshRequest request) {
+        UUID userId = refreshTokens.consume(request.refreshToken());
+        User user = users.findById(userId).orElseThrow(() ->
+                new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+                        "Refresh token invalide ou expiré."));
+        return toResponse(user);
+    }
+
+    @Transactional
+    public void logout(UUID userId, String refreshToken) {
+        refreshTokens.revoke(userId, refreshToken);
+    }
+
     private AuthResponse toResponse(User user) {
-        return new AuthResponse(UserResponse.from(user), tokenService.createAccessToken(user));
+        return new AuthResponse(
+                UserResponse.from(user),
+                tokenService.createAccessToken(user),
+                refreshTokens.issue(user.getId()));
     }
 
     private ApiException emailAlreadyUsed() {
