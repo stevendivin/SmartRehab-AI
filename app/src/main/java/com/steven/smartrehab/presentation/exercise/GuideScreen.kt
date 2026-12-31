@@ -191,19 +191,27 @@ private fun StartPositionPage(exerciseId: String, side: String, text: String?) {
 @Composable
 private fun MovementPage(exerciseId: String, side: String, text: String?) {
     PageTitle("Le mouvement")
-    AnimatedFigure(
-        exerciseId = exerciseId,
-        side = side,
-        modifier = Modifier.fillMaxWidth().height(230.dp)
-    )
+    // Video de demonstration si elle existe, sinon le bonhomme anime
+    val videoRes = rememberExerciseVideoRes(exerciseId)
+    if (videoRes != 0) {
+        ExerciseVideo(videoRes = videoRes)
+    } else {
+        AnimatedFigure(
+            exerciseId = exerciseId,
+            side = side,
+            modifier = Modifier.fillMaxWidth().height(230.dp)
+        )
+    }
     Spacer(modifier = Modifier.height(16.dp))
     text?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-    Spacer(modifier = Modifier.height(8.dp))
-    Text(
-        "Les points colorés sont les articulations suivies par la caméra.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    if (videoRes == 0) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "Les points colorés sont les articulations suivies par la caméra.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable

@@ -16,6 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.steven.smartrehab.data.local.AppDatabase
+import com.steven.smartrehab.presentation.common.rememberVisibleSessions
 import com.steven.smartrehab.data.local.UserPreferences
 import com.steven.smartrehab.ui.theme.SmartRehabAITheme
 
@@ -34,7 +35,7 @@ fun HomeScreen(
     val database = remember { AppDatabase.getDatabase(context) }
     val localName = remember { UserPreferences(context).userName }
     val userName = accountName?.takeIf { it.isNotBlank() } ?: localName
-    val sessions by database.sessionDao().getAllSessions().collectAsState(initial = emptyList())
+    val sessions by rememberVisibleSessions()
 
     // Taux de répétitions correctes sur les 10 dernières séances (null si aucune donnée)
     val recent = sessions.take(10)

@@ -24,7 +24,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.steven.smartrehab.analysis.AngleCalculator
+import com.steven.smartrehab.analysis.QualityThresholds
 import com.steven.smartrehab.analysis.RepCounter
+import com.steven.smartrehab.analysis.SessionQuality
+import com.steven.smartrehab.analysis.summarizeQuality
 import com.steven.smartrehab.pose.PoseDetectorHelper
 import com.steven.smartrehab.pose.PoseOverlay
 import com.steven.smartrehab.presentation.exercise.exerciseFullName
@@ -46,8 +49,9 @@ fun CameraScreen(
         totalReps: Int,
         correctReps: Int,
         incorrectReps: Int,
-        averageAngle: Double
-    ) -> Unit = { _, _, _, _, _ -> }
+        averageAngle: Double,
+        quality: SessionQuality
+    ) -> Unit = { _, _, _, _, _, _ -> }
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -72,6 +76,11 @@ fun CameraScreen(
 
     // Position la plus haute de la hanche observee (detection d'une vraie descente en squat)
     val hipTopY = remember { floatArrayOf(Float.MAX_VALUE) }
+
+    // Inclinaison du tronc : mesuree seulement ou elle a un sens (en squat, se pencher est normal)
+    val trunkLeanEvaluated = exerciseId == "arm_raise" || exerciseId == "leg_raise"
+    val trunkMaxInRep = remember { doubleArrayOf(0.0) }
+    val leanReps = remember { intArrayOf(0) }
 
     // Seuils de comptage : (position tendue, position fléchie, amplitude jugee correcte)
     val repCounter = remember {
@@ -154,12 +163,23 @@ fun CameraScreen(
                         else -> currentAngle
                     }
 
-                    val repResult = repCounter.update(angleToFeed)
+                    if (trunkLeanEvaluated) {
+                        val lean = AngleCalculator.trunkLean(
+                            landmarks[11 + sideOffset], landmarks[hipIndex], imgW, imgH
+                        )
+                        if (lean > trunkMaxInRep[0]) trunkMaxInRep[0] = lean
+                    }
+
+                    val repResult = repCounter.update(angleToFeed, System.currentTimeMillis())
                     repCount = repCounter.repCount
                     correctReps = repCounter.correctReps
                     incorrectReps = repCounter.incorrectReps
                     repResult?.let {
                         lastFeedback = if (it.isCorrect) "Bonne amplitude" else badRepMessage
+                        if (trunkLeanEvaluated) {
+                            if (trunkMaxInRep[0] > QualityThresholds.MAX_TRUNK_LEAN_DEGREES) leanReps[0]++
+                            trunkMaxInRep[0] = 0.0
+                        }
                     }
                 }
             } else {
@@ -305,7 +325,8 @@ fun CameraScreen(
                             }
                         }
                     }
-                    onStop(durationSeconds, total, correct, incorrect, averageAngle)
+                    val quality = summarizeQuality(repCounter.repMetrics, leanReps[0], trunkLeanEvaluated)
+                    onStop(durationSeconds, total, correct, incorrect, averageAngle, quality)
                 }) {
                     Text("STOP")
                 }

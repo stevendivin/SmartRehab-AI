@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -43,9 +44,15 @@ public class PatientSessionController {
         return service.list(UUID.fromString(jwt.getSubject()), exerciseId, limit);
     }
 
+    /**
+     * Une seance envoyee au serveur fait partie du suivi du kine : le patient ne peut pas la supprimer.
+     * La route reste en place pour renvoyer une erreur claire aux anciennes versions de l'application.
+     */
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        service.delete(UUID.fromString(jwt.getSubject()), id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Map<String, Object>> delete(@PathVariable UUID id) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                "status", 403,
+                "code", "SESSION_DELETE_FORBIDDEN",
+                "message", "Une séance enregistrée dans votre suivi ne peut pas être supprimée."));
     }
 }

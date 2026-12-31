@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.steven.smartrehab.analysis.SessionQuality
 import com.steven.smartrehab.camera.CameraScreen
 import com.steven.smartrehab.presentation.auth.AccountScreen
 import com.steven.smartrehab.presentation.auth.LoginScreen
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 var lastCorrectReps by remember { mutableStateOf(0) }
                 var lastIncorrectReps by remember { mutableStateOf(0) }
                 var lastAverageAngle by remember { mutableStateOf(0.0) }
+                var lastQuality by remember { mutableStateOf<SessionQuality?>(null) }
 
                 // Bouton retour du telephone : revient a l'ecran precedent au lieu de quitter l'application.
                 // Pendant une seance (camera) il est ignore : seul STOP enregistre la seance.
@@ -170,12 +172,13 @@ class MainActivity : ComponentActivity() {
                             AppScreen.CAMERA -> CameraScreen(
                                 exerciseId = selectedExerciseId,
                                 side = selectedSide,
-                                onStop = { duration, total, correct, incorrect, averageAngle ->
+                                onStop = { duration, total, correct, incorrect, averageAngle, quality ->
                                     lastDuration = duration
                                     lastTotalReps = total
                                     lastCorrectReps = correct
                                     lastIncorrectReps = incorrect
                                     lastAverageAngle = averageAngle
+                                    lastQuality = quality
                                     currentScreen = AppScreen.SESSION_SUMMARY
                                 }
                             )
@@ -186,6 +189,7 @@ class MainActivity : ComponentActivity() {
                                 correctReps = lastCorrectReps,
                                 incorrectReps = lastIncorrectReps,
                                 averageAngle = lastAverageAngle,
+                                quality = lastQuality,
                                 onDone = { currentScreen = AppScreen.HOME }
                             )
                             AppScreen.HISTORY -> HistoryScreen(

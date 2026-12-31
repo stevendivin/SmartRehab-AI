@@ -105,18 +105,37 @@ fun ProfileScreen(onBack: () -> Unit = {}) {
         Text("Mon profil", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(24.dp))
 
-        OutlinedTextField(
-            value = name,
-            onValueChange = {
-                if (it.length <= 40) {
-                    name = it
-                    saved = false
+        if (user != null) {
+            // Compte connecte : l'identite vient du compte, pas d'un champ local
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(user?.displayName.orEmpty(), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(
+                        user?.email.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        if (user?.role == "THERAPIST") "Compte kiné" else "Compte patient",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-            },
-            label = { Text("Prénom ou nom du patient") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+            }
+        } else {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    if (it.length <= 40) {
+                        name = it
+                        saved = false
+                    }
+                },
+                label = { Text("Prénom ou nom") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -150,7 +169,7 @@ fun ProfileScreen(onBack: () -> Unit = {}) {
 
         Button(
             onClick = {
-                prefs.userName = name
+                if (user == null) prefs.userName = name
                 prefs.defaultSide = side
                 saved = true
             },

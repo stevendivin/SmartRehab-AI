@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.steven.smartrehab.data.local.AppDatabase
+import com.steven.smartrehab.presentation.common.rememberVisibleSessions
 import com.steven.smartrehab.data.local.SessionEntity
 import com.steven.smartrehab.data.local.UserPreferences
 import com.steven.smartrehab.presentation.exercise.exerciseDisplayName
@@ -40,7 +41,7 @@ fun HistoryScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val database = remember { AppDatabase.getDatabase(context) }
     val prefs = remember { UserPreferences(context) }
-    val allSessions by database.sessionDao().getAllSessions().collectAsState(initial = emptyList())
+    val allSessions by rememberVisibleSessions()
     val scope = rememberCoroutineScope()
 
     var selectedFilter by remember { mutableStateOf("all") }
@@ -98,7 +99,11 @@ fun HistoryScreen(onBack: () -> Unit = {}) {
         } else {
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(sessions, key = { it.id }) { session ->
-                    SessionItem(session = session, onDelete = { sessionToDelete = session })
+                    // Une seance rattachee a un compte appartient au suivi : seul le kine peut la consulter, pas la supprimer
+                    SessionItem(
+                        session = session,
+                        onDelete = if (session.ownerId == null) ({ sessionToDelete = session }) else null
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
@@ -167,7 +172,7 @@ fun HistoryScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
-fun SessionItem(session: SessionEntity, onDelete: () -> Unit) {
+fun SessionItem(session: SessionEntity, onDelete: (() -> Unit)? = null) {
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.FRANCE) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -183,8 +188,10 @@ fun SessionItem(session: SessionEntity, onDelete: () -> Unit) {
                 }
                 Text("Durée : ${session.durationSeconds} s")
             }
-            TextButton(onClick = onDelete) {
-                Text("Supprimer")
+            if (onDelete != null) {
+                TextButton(onClick = onDelete) {
+                    Text("Supprimer")
+                }
             }
         }
     }

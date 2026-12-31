@@ -15,6 +15,10 @@ interface SessionDao {
     @Query("SELECT * FROM sessions ORDER BY date DESC")
     fun getAllSessions(): Flow<List<SessionEntity>>
 
+    // Seances du compte donne, plus celles faites sans compte (chaine vide : aucun compte)
+    @Query("SELECT * FROM sessions WHERE ownerId IS NULL OR ownerId = :ownerId ORDER BY date DESC")
+    fun getSessionsFor(ownerId: String): Flow<List<SessionEntity>>
+
     @Query("SELECT * FROM sessions WHERE id = :sessionId")
     suspend fun getSessionById(sessionId: Long): SessionEntity?
 

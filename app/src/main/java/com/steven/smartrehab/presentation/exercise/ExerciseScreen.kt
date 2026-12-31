@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.steven.smartrehab.data.local.AppDatabase
+import com.steven.smartrehab.presentation.common.rememberVisibleSessions
 import com.steven.smartrehab.data.local.SessionEntity
 import com.steven.smartrehab.data.local.UserPreferences
 
@@ -146,7 +147,7 @@ fun ExerciseScreen(
     val context = LocalContext.current
     val prefs = remember { UserPreferences(context) }
     val database = remember { AppDatabase.getDatabase(context) }
-    val sessions by database.sessionDao().getAllSessions().collectAsState(initial = emptyList())
+    val sessions by rememberVisibleSessions()
     var side by remember { mutableStateOf(prefs.defaultSide) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -164,7 +165,7 @@ fun ExerciseScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        SideSelector(side = side, onChange = { side = it; prefs.defaultSide = it })
+        SideSelector(side = side, onChange = { side = it })
 
         Spacer(modifier = Modifier.height(16.dp))
 
